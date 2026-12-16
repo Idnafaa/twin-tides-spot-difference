@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twin Tides — Dua Samudra · Spot the Difference</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🐚%3C/text%3E%3C/svg%3E">
+<style>
+  /* Twin Tides shell: a deep-water frame around two 612px reef panels.
+     The whole page is sized so a 1280x480 window shows HUD, both reefs
+     and the tool row with nothing scrolled away. */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh; overflow-x: hidden; user-select: none;
+    display: flex; flex-direction: column; align-items: center;
+    padding: 6px 10px 4px; color: #eaf8fc;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: radial-gradient(1250px 620px at 50% -12%, #175574 0%, #09304a 55%, #051c2c 100%);
+  }
+  header, footer, main { width: 1240px; max-width: 100%; }
+  header { display: flex; align-items: center; gap: 13px; height: 48px; }
+  h1 { font-size: 25px; letter-spacing: .4px; white-space: nowrap; line-height: 1.05; }
+  h1 .tide { color: #63e6c9; }
+  h1 small {
+    display: block; font-size: 10.5px; font-weight: 600;
+    letter-spacing: 2.3px; text-transform: uppercase; color: #a5d8ea;
+  }
+  .pill {
+    white-space: nowrap; padding: 5px 13px; border-radius: 999px;
+    background: rgba(11,58,82,.88); border: 1px solid #2f86ad;
+    font-size: 14px; font-weight: 700;
+  }
+  .pill b { color: #ffd166; font-size: 17px; }
+  #zonePill { color: #c4f0f8; }
+  #remainPill { background: #0c5064; border-color: #63e6c9; }
+  #remainPill b { color: #63e6c9; font-size: 19px; }
+  .spacer { flex: 1; }
+  #oxyWrap { width: 192px; }
+  #oxyLabel {
+    display: flex; justify-content: space-between;
+    font-size: 10.5px; font-weight: 700; letter-spacing: 1.7px; color: #a5d8ea;
+  }
+  #oxyBar {
+    height: 11px; margin-top: 2px; overflow: hidden;
+    border-radius: 6px; background: #0b324c; border: 1px solid #2f86ad;
+  }
+  #oxyFill {
+    height: 100%; width: 100%; border-radius: 6px;
+    background: linear-gradient(90deg, #31c9b8, #84f3d8);
+    transition: width .25s linear;
+  }
+  #oxyFill.low { background: linear-gradient(90deg, #e63946, #ffa06e); }
+  main { position: relative; }
+  canvas {
+    display: block; width: 1240px; max-width: 100%; height: auto;
+    border-radius: 14px; cursor: crosshair; background: #0b3e5c;
+    box-shadow: 0 10px 34px rgba(0,0,0,.55), 0 0 0 2px #207093;
+  }
+  #overlay {
+    position: absolute; inset: 0; border-radius: 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; text-align: center;
+    background: rgba(5,28,44,.62); backdrop-filter: blur(2px);
+  }
+  #overlay.hidden { display: none; }
+  #ovTitle { font-size: 40px; text-shadow: 0 3px 14px rgba(0,0,0,.7); }
+  #ovText { font-size: 16px; line-height: 1.45; color: #d2f0fc; max-width: 650px; }
+  #ovBtn {
+    font: inherit; font-size: 18px; font-weight: 800; cursor: pointer;
+    color: #053242; border: 0; border-radius: 999px; padding: 11px 34px;
+    background: linear-gradient(180deg, #96f7e0, #45dcba);
+    box-shadow: 0 4px 16px rgba(69,220,186,.45);
+  }
+  #ovBtn:hover { filter: brightness(1.07); }
+  #toast {
+    position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%);
+    padding: 6px 18px; border-radius: 999px; white-space: nowrap;
+    background: rgba(5,34,52,.9); border: 1px solid #63e6c9; color: #dcfff5;
+    font-size: 15px; font-weight: 700; opacity: 0;
+    transition: opacity .25s; pointer-events: none;
+  }
+  #toast.show { opacity: 1; }
+  footer {
+    display: flex; align-items: center; gap: 8px; height: 38px;
+    font-size: 12.5px; color: #b0dae9;
+  }
+  footer .keys { flex: 1; }
+  kbd {
+    padding: 0 5px; border-radius: 4px; font-family: inherit; font-size: 11.5px;
+    background: #0e425e; border: 1px solid #2f86ad; border-bottom-width: 2px; color: #eaf8fc;
+  }
+  .tool {
+    font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    color: #e2f7fd; background: rgba(11,58,82,.92);
+    border: 1px solid #2f86ad; border-radius: 999px; padding: 5px 14px;
+  }
+  .tool:hover { background: #125672; }
+  .tool.on { background: #0f766e; border-color: #63e6c9; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Twin <span class="tide">Tides</span><small>spot the difference · dua samudra</small></h1>
+  <div class="pill" id="zonePill">Zone 1 · Coral Shallows</div>
+  <div class="pill" id="foundPill">Found <b>0/5</b></div>
+  <div class="pill" id="remainPill">Remaining <b>5</b></div>
+  <div class="spacer"></div>
+  <div class="pill">Score <b id="score">0</b></div>
+  <div class="pill" id="comboPill">Combo <b>×1</b></div>
+  <div id="oxyWrap">
+    <div id="oxyLabel"><span>OXYGEN</span><span id="oxySecs">90s</span></div>
+    <div id="oxyBar"><div id="oxyFill"></div></div>
+  </div>
+</header>
+<main>
+  <canvas id="sea" width="1240" height="364"
+          aria-label="Two near-identical reef scenes side by side. Click a difference in either scene."></canvas>
+  <div id="toast"></div>
+  <div id="overlay">
+    <div id="ovTitle">🪸 Twin Tides</div>
+    <div id="ovText">Two reefs, almost the same. Click every difference in either picture before
+      your oxygen runs out. A wrong click stirs up murk and costs air. Six zones, from sunlit
+      shallows down to the abyssal vent.</div>
+    <button id="ovBtn">Dive in ▸</button>
+  </div>
+</main>
+<footer>
+  <div class="keys">Click either reef · <kbd>←↑↓→</kbd> reticle · <kbd>Tab</kbd> switch reef ·
+    <kbd>Enter</kbd> mark · <kbd>H</kbd> sonar · <kbd>L</kbd> lens · <kbd>P</kbd> pause ·
+    <kbd>M</kbd> sound · <kbd>R</kbd> restart zone</div>
+  <button class="tool" id="sonarBtn">📡 Sonar ×3</button>
+  <button class="tool" id="lensBtn">🔍 Lens</button>
+  <button class="tool" id="pauseBtn">⏸ Pause</button>
+  <button class="tool" id="soundBtn">🔊 Sound</button>
+</footer>
+<div class="sr" id="live" aria-live="polite"></div>
+
+<script>
+"use strict";
+/* Twin Tides — Dua Samudra.
+   A spot-the-difference dive through six procedural reefs. Every creature
+   is a canvas path from a seeded generator: no images, no fonts, no
+   network calls at all. The left panel is the original reef; the right
+   panel is its twin carrying a few programmed mutations — something
+   missing, recolored, resized, shifted, flipped, restriped, or one extra
+   creature that only exists on the right. Click either panel to mark. */
+
+const PANEL_W = 612;          // width of one reef panel
+const PANEL_H = 364;          // height of both panels
+const GUTTER = 16;            // dark channel between the twins
+const stage = document.getElementById("sea");
+const view = stage.getContext("2d");
+const buffer = document.createElement("canvas");
+buffer.width = stage.width; buffer.height = stage.height;
+const paint = buffer.getContext("2d");   // lens zooms out of this copy
+const el = id => document.getElementById(id);
+
+/* Seeded random: the same zone always grows the same reef, so a retry
+   is a fair second look rather than a reshuffle. */
+function seeded(seed) {
+  let state = seed >>> 0;
+  return function next() {
+    state = state + 0x6D2B79F5 | 0;
+    let t = Math.imul(state ^ state >>> 15, 1 | state);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const choose = (rand, list) => list[Math.floor(rand() * list.length)];
+
+/* Six depths. Deeper means more differences, a busier reef, darker
+   water and a tighter oxygen budget. */
+const DEPTHS = [
+  { name: "Coral Shallows", changes: 5, oxygen: 90, crowd: 36,
+    water: ["#8fe3f2", "#2a9dc4", "#14708f"], sand: "#eed9a4", floor: "#d9bd7d",
+    shadow: "rgba(16,90,116,.35)", rays: "rgba(255,255,220,.16)",
+    pool: ["coral","coral","anemone","sponge","kelp","rock","shell","star","clam","urchin",
+           "fish","fish","fish","turtle","crab","seahorse"] },
+  { name: "Kelp Forest", changes: 6, oxygen: 90, crowd: 42,
+    water: ["#5fc7a8", "#1d8a72", "#0d5c52"], sand: "#cdbb8a", floor: "#a8935f",
+    shadow: "rgba(8,70,58,.4)", rays: "rgba(220,255,210,.13)",
+    pool: ["kelp","kelp","kelp","coral","anemone","rock","shell","star","sponge","clam",
+           "fish","fish","seahorse","crab","turtle","squid"] },
+  { name: "Sunken Wreck", changes: 7, oxygen: 85, crowd: 46,
+    water: ["#4d9db8", "#1c6a8a", "#0e4560"], sand: "#c9b183", floor: "#9c865e",
+    shadow: "rgba(10,52,74,.45)", rays: "rgba(210,240,255,.10)",
+    pool: ["rock","coral","sponge","kelp","shell","star","urchin","chest","anchor","barrel",
+           "fish","fish","crab","squid","ray","jelly"] },
+  { name: "Jellyfish Drift", changes: 8, oxygen: 85, crowd: 50,
+    water: ["#6a7fd6", "#3b4fa8", "#1d2a6e"], sand: "#8d84b8", floor: "#665e96",
+    shadow: "rgba(30,36,96,.45)", rays: "rgba(200,210,255,.10)",
+    pool: ["jelly","jelly","jelly","coral","anemone","rock","shell","star","sponge","kelp",
+           "fish","fish","squid","ray","seahorse","clam"] },
+  { name: "Crystal Cave", changes: 9, oxygen: 80, crowd: 54,
+    water: ["#3d7fc9", "#1d4f96", "#102f66"], sand: "#7d94c4", floor: "#54689c",
+    shadow: "rgba(16,40,92,.5)", rays: "rgba(170,230,255,.09)",
+    pool: ["crystal","crystal","coral","anemone","rock","shell","star","sponge","urchin","clam",
+           "fish","jelly","squid","ray","crab","seahorse"] },
+  { name: "Abyssal Vent", changes: 10, oxygen: 80, crowd: 58,
+    water: ["#274b73", "#122e4d", "#071a30"], sand: "#5d6b84", floor: "#3d4a61",
+    shadow: "rgba(6,20,38,.55)", rays: "rgba(255,190,120,.05)",
+    pool: ["vent","vent","crystal","rock","anemone","sponge","shell","star","urchin","coral",
+           "lantern","lantern","jelly","squid","ray","fish"] },
+];
+
+const HUES = ["#ff6b6b", "#ffa94d", "#ffd43b", "#69db7c", "#38d9a9",
+              "#4dabf7", "#9775fa", "#f783ac", "#ff8787", "#63e6be"];
+const SWIMMERS = new Set(["fish", "turtle", "jelly", "ray", "squid", "lantern"]);
+const TALL = new Set(["kelp", "coral", "vent", "crystal", "anchor"]);
+
+/* One reef inhabitant or ornament. Swimmers drift in open water,
+   everything else roots itself along the sandy floor. */
+function spawn(rand, depth) {
+  const kind = choose(rand, depth.pool);
+  const swimming = SWIMMERS.has(kind);
+  const size = swimming ? 20 + rand() * 20
+             : TALL.has(kind) ? 34 + rand() * 42
+             : 15 + rand() * 20;
+  return {
+    kind, size,
+    x: 34 + rand() * (PANEL_W - 68),
+    y: swimming ? 52 + rand() * 168 : PANEL_H - 26 - rand() * 62,
+    hue: choose(rand, HUES),
+    facing: rand() < 0.5 ? -1 : 1,
+    phase: rand() * Math.PI * 2,
+    detail: 1 + Math.floor(rand() * 4),
+    tilt: (rand() - 0.5) * 0.5,
+  };
+}
+
+/* Grow a zone: populate the reef, pick well-spread mutation targets,
+   reserve the last difference for a creature that exists only in the
+   twin, then scatter backdrop silhouettes, motes and bubbles. */
+function growZone(index) {
+  const depth = DEPTHS[index];
+  const rand = seeded(90210 + index * 7717);
+  const items = [];
+  for (let i = 0; i < depth.crowd; i++) items.push(spawn(rand, depth));
+  items.sort((a, b) => a.y - b.y);            // painter's order
+
+  const targets = [];
+  for (const item of [...items].sort(() => rand() - 0.5)) {
+    if (targets.length >= depth.changes - 1) break;
+    if (item.x < 44 || item.x > PANEL_W - 44 || item.y < 40) continue;
+    if (targets.some(t => Math.hypot(t.x - item.x, t.y - item.y) < 78)) continue;
+    targets.push(item);
+  }
+
+  const mutationKinds = ["missing", "recolor", "resize", "shift", "flip", "restripe"];
+  const changes = targets.map((item, i) => {
+    let kind = mutationKinds[(i + index) % mutationKinds.length];
+    if (kind === "restripe" && item.kind !== "fish" && item.kind !== "lantern") kind = "recolor";
+    if (kind === "flip" && !SWIMMERS.has(item.kind)
+        && item.kind !== "seahorse" && item.kind !== "crab") kind = "resize";
+    const change = { item, kind, x: item.x, y: item.y,
+                     radius: Math.max(27, item.size * 0.95), found: false };
+    if (kind === "recolor") {
+      do { change.altHue = choose(rand, HUES); } while (change.altHue === item.hue);
+    }
+    if (kind === "resize") change.factor = rand() < 0.5 ? 1.55 : 0.55;
+    if (kind === "shift") {
+      change.dx = (item.x > PANEL_W / 2 ? -1 : 1) * (30 + rand() * 14);
+      change.x = item.x + change.dx / 2;
+    }
+    return change;
+  });
+
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const guest = spawn(rand, depth);
+    if (guest.x < 44 || guest.x > PANEL_W - 44) continue;
+    if (changes.some(c => Math.hypot(c.x - guest.x, c.y - guest.y) < 80)) continue;
+    if (items.some(it => Math.hypot(it.x - guest.x, it.y - guest.y) < 34)) continue;
+    changes.push({ item: guest, kind: "extra", x: guest.x, y: guest.y,
+                   radius: Math.max(27, guest.size * 0.95), found: false });
+    break;
+  }
+
+  const silhouettes = [], motes = [], bubbles = [];
+  for (let i = 0; i < 7; i++)
+    silhouettes.push({ x: rand() * PANEL_W, w: 60 + rand() * 130, h: 70 + rand() * 150 });
+  for (let i = 0; i < 90; i++)
+    motes.push({ x: rand() * PANEL_W, y: rand() * PANEL_H, r: 0.8 + rand() * 1.8 });
+  for (let i = 0; i < 26; i++)
+    bubbles.push({ x: rand() * PANEL_W, y: rand() * PANEL_H,
+                   r: 1.6 + rand() * 3.6, speed: 7 + rand() * 14 });
+  return { depth, items, changes, silhouettes, motes, bubbles };
+}
+
+/* ---------- painting a single creature ---------- */
+function tint(hex, factor) {
+  const n = parseInt(hex.slice(1), 16);
+  const channel = v => Math.max(0, Math.min(255, Math.round(v * factor)));
+  return `rgb(${channel(n >> 16)},${channel(n >> 8 & 255)},${channel(n & 255)})`;
+}
+function blob(g, x, y, rx, ry, rot = 0) {
+  g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2); g.fill();
+}
+
+/* Draw one item at its own origin. `twist` carries the twin panel's
+   mutation for this item, when it has one: an alternate hue, a size
+   factor, a sideways shift, a mirror flip, or extra stripes. */
+function paintItem(g, item, t, twist) {
+  const s = item.size * (twist?.factor ?? 1);
+  const hue = twist?.altHue ?? item.hue;
+  const facing = item.facing * (twist?.flip ? -1 : 1);
+  const swimming = SWIMMERS.has(item.kind);
+  const bob = swimming ? Math.sin(t * 1.4 + item.phase) * 3.2
+                       : Math.sin(t * 0.9 + item.phase) * 1.1;
+  const deep = tint(hue, 0.62);
+  const pale = tint(hue, 1.28);
+
+  g.save();
+  g.translate(item.x + (twist?.dx ?? 0), item.y + (swimming ? bob : 0));
+  g.scale(facing, 1);
+  g.lineCap = "round"; g.lineJoin = "round";
+
+  switch (item.kind) {
+    case "fish": case "lantern": {
+      const body = item.kind === "lantern" ? "#22314f" : hue;
+      g.fillStyle = tint(body, 0.8);                       // tail fin
+      g.beginPath();
+      g.moveTo(-s * .8, 0); g.lineTo(-s * 1.35, -s * .55); g.lineTo(-s * 1.35, s * .55);
+      g.closePath(); g.fill();
+      g.fillStyle = body; blob(g, 0, 0, s, s * .52);
+      g.fillStyle = pale; blob(g, s * .1, s * .22, s * .68, s * .26);
+      const stripes = twist?.restripe ? item.detail + 2 : item.detail;
+      g.strokeStyle = item.kind === "lantern" ? "#7fd4ff" : deep;
+      g.lineWidth = Math.max(2, s * .13);
+      for (let i = 0; i < stripes; i++) {
+        const sx = -s * .45 + i * (s * .95 / Math.max(1, stripes));
+        g.beginPath(); g.arc(sx, 0, s * .42, -1.1, 1.1); g.stroke();
+      }
+      g.fillStyle = deep; blob(g, -s * .05, -s * .5, s * .34, s * .2, -0.5);
+      g.fillStyle = "#fff"; blob(g, s * .58, -s * .14, s * .17, s * .17);
+      g.fillStyle = "#10222e"; blob(g, s * .63, -s * .14, s * .09, s * .09);
+      if (item.kind === "lantern") {                       // glowing lure
+        g.strokeStyle = "#9fd8ff"; g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(s * .55, -s * .42);
+        g.quadraticCurveTo(s * 1.05, -s * 1.05, s * 1.25, -s * .72);
+        g.stroke();
+        const glow = g.createRadialGradient(s * 1.25, -s * .72, 1, s * 1.25, -s * .72, s * .8);
+        glow.addColorStop(0, "rgba(190,240,255,.95)");
+        glow.addColorStop(1, "rgba(140,220,255,0)");
+        g.fillStyle = glow; blob(g, s * 1.25, -s * .72, s * .8, s * .8);
+        g.fillStyle = "#e8fbff"; blob(g, s * 1.25, -s * .72, s * .14, s * .14);
+      }
+      break;
+    }
+    case "turtle": {
+      g.fillStyle = "#3f9e6e";
+      blob(g, -s * .7, s * .42, s * .42, s * .18, 0.6);
+      blob(g, s * .72, s * .42, s * .42, s * .18, -0.6);
+      blob(g, s * 1.12, -s * .05, s * .3, s * .26);        // head
+      g.fillStyle = hue; blob(g, 0, 0, s, s * .62);        // shell
+      g.strokeStyle = deep; g.lineWidth = 2.4;
+      for (let i = -1; i <= 1; i++) {
+        g.beginPath(); g.ellipse(i * s * .42, 0, s * .3, s * .44, 0, 0, Math.PI * 2); g.stroke();
+      }
+      g.beginPath(); g.ellipse(0, 0, s * .92, s * .54, 0, 0, Math.PI * 2); g.stroke();
+      g.fillStyle = "#10222e"; blob(g, s * 1.22, -s * .14, 2.6, 2.6);
+      break;
+    }
+    case "jelly": {
+      const pulse = 1 + Math.sin(t * 2.2 + item.phase) * 0.07;
+      g.globalAlpha = 0.88;
+      g.strokeStyle = pale; g.lineWidth = Math.max(2, s * .09);
+      for (let i = -2; i <= 2; i++) {                      // tentacles
+        g.beginPath(); g.moveTo(i * s * .3, s * .18);
+        g.bezierCurveTo(i * s * .3 + Math.sin(t * 2 + i) * 5, s * .8,
+                        i * s * .42 - Math.sin(t * 2 + i) * 5, s * 1.25,
+                        i * s * .36, s * 1.7);
+        g.stroke();
+      }
+      const bell = g.createLinearGradient(0, -s, 0, s * .3);
+      bell.addColorStop(0, pale); bell.addColorStop(1, hue);
+      g.fillStyle = bell;
+      g.beginPath(); g.arc(0, s * .18, s * .82 * pulse, Math.PI, 0);
+      g.quadraticCurveTo(s * .5, s * .42, 0, s * .3);
+      g.quadraticCurveTo(-s * .5, s * .42, -s * .82 * pulse, s * .18);
+      g.fill();
+      g.fillStyle = "rgba(255,255,255,.55)";
+      for (let i = 0; i < item.detail + 2; i++)
+        blob(g, -s * .45 + i * s * .3, -s * .32 + (i % 2) * s * .2, 3, 3);
+      g.globalAlpha = 1;
+      break;
+    }
+    case "ray": {
+      g.strokeStyle = deep; g.lineWidth = 3;               // whip tail
+      g.beginPath(); g.moveTo(-s * .9, 0);
+      g.quadraticCurveTo(-s * 1.7, s * .3, -s * 2.1, -s * .15); g.stroke();
+      g.fillStyle = hue;
+      g.beginPath(); g.moveTo(s * 1.15, 0);
+      g.quadraticCurveTo(s * .2, -s * .95, -s * .95, -s * .28);
+      g.quadraticCurveTo(-s * .4, 0, -s * .95, s * .28);
+      g.quadraticCurveTo(s * .2, s * .95, s * 1.15, 0); g.fill();
+      g.fillStyle = "rgba(255,255,255,.5)";
+      for (let i = 0; i < 5; i++)
+        blob(g, -s * .4 + (i % 3) * s * .4, -s * .25 + Math.floor(i / 3) * s * .45, 3.2, 3.2);
+      g.fillStyle = "#10222e";
+      blob(g, s * .78, -s * .16, 3, 3); blob(g, s * .78, s * .16, 3, 3);
+      break;
+    }
+    case "squid": {
+      g.strokeStyle = pale; g.lineWidth = Math.max(2.4, s * .12);
+      for (let i = -2; i <= 2; i++) {
+        g.beginPath(); g.moveTo(i * s * .22, s * .55);
+        g.quadraticCurveTo(i * s * .34, s * 1.05,
+                           i * s * .2 + Math.sin(t * 3 + i * 1.7) * 4, s * 1.45);
+        g.stroke();
+      }
+      g.fillStyle = hue;
+      g.beginPath(); g.moveTo(0, -s * 1.15);
+      g.quadraticCurveTo(s * .62, -s * .5, s * .55, s * .5);
+      g.lineTo(-s * .55, s * .5);
+      g.quadraticCurveTo(-s * .62, -s * .5, 0, -s * 1.15); g.fill();
+      g.fillStyle = deep;
+      blob(g, -s * .55, -s * .72, s * .3, s * .16, -0.7);
+      blob(g, s * .55, -s * .72, s * .3, s * .16, 0.7);
+      g.fillStyle = "#fff";
+      blob(g, -s * .26, s * .18, s * .17, s * .17);
+      blob(g, s * .26, s * .18, s * .17, s * .17);
+      g.fillStyle = "#10222e";
+      blob(g, -s * .26, s * .18, s * .09, s * .09);
+      blob(g, s * .26, s * .18, s * .09, s * .09);
+      break;
+    }
+    case "seahorse": {
+      g.strokeStyle = hue; g.lineWidth = s * .34;
+      g.beginPath(); g.moveTo(s * .25, -s * .95);
+      g.bezierCurveTo(-s * .55, -s * .5, s * .5, -s * .05, s * .05, s * .5);
+      g.bezierCurveTo(-s * .3, s * .92, s * .55, s * 1.15, s * .62, s * .78);
+      g.stroke();
+      g.fillStyle = hue; blob(g, s * .42, -s * .98, s * .34, s * .24, 0.35);
+      g.fillRect(s * .62, -s * 1.02, s * .42, s * .16);    // snout
+      g.fillStyle = pale; blob(g, -s * .3, -s * .25, s * .3, s * .15, -0.8);
+      g.strokeStyle = deep; g.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        g.beginPath();
+        g.moveTo(-s * .18, -s * .55 + i * s * .34);
+        g.lineTo(s * .3, -s * .45 + i * s * .34); g.stroke();
+      }
+      g.fillStyle = "#10222e"; blob(g, s * .48, -s * 1.04, 2.6, 2.6);
+      break;
+    }
+    case "crab": {
+      g.strokeStyle = deep; g.lineWidth = Math.max(2.4, s * .12);
+      for (const side of [-1, 1]) for (let i = 0; i < 3; i++) {
+        g.beginPath(); g.moveTo(side * s * .6, s * .15);
+        g.lineTo(side * s * 1.15, s * (.3 + i * .22));
+        g.lineTo(side * s * 1.4, s * (.55 + i * .2)); g.stroke();
+      }
+      g.fillStyle = hue; blob(g, 0, 0, s * .78, s * .5);
+      g.fillStyle = pale; blob(g, 0, -s * .14, s * .55, s * .3);
+      for (const side of [-1, 1]) {                        // claws + eye stalks
+        g.fillStyle = hue;
+        blob(g, side * s * 1.02, -s * .42, s * .34, s * .27, side * 0.5);
+        g.fillStyle = "#fff"; blob(g, side * s * .3, -s * .55, s * .15, s * .15);
+        g.fillStyle = "#10222e"; blob(g, side * s * .3, -s * .55, s * .08, s * .08);
+      }
+      break;
+    }
+    case "coral": {
+      g.strokeStyle = hue;
+      const branch = (x, y, len, ang, w, depthLeft) => {
+        if (depthLeft === 0 || len < 6) {
+          g.fillStyle = pale; blob(g, x, y, w * .75, w * .75); return;
+        }
+        const nx = x + Math.cos(ang) * len, ny = y + Math.sin(ang) * len;
+        g.lineWidth = w;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+        branch(nx, ny, len * .74, ang - .42, w * .72, depthLeft - 1);
+        branch(nx, ny, len * .74, ang + .38, w * .72, depthLeft - 1);
+      };
+      branch(0, s * .55, s * .62,
+             -Math.PI / 2 + Math.sin(t + item.phase) * .03,
+             Math.max(4, s * .17), 3);
+      break;
+    }
+    case "anemone": {
+      g.fillStyle = deep; blob(g, 0, s * .42, s * .62, s * .34);
+      g.strokeStyle = hue; g.lineWidth = Math.max(3, s * .15);
+      for (let i = 0; i < 11; i++) {
+        const a = -Math.PI * (0.08 + 0.84 * i / 10);
+        const sway = Math.sin(t * 1.8 + item.phase + i * .7) * 4;
+        const tipX = Math.cos(a) * s * .95 + sway * 1.6;
+        const tipY = s * .3 + Math.sin(a) * s * 1.05;
+        g.beginPath(); g.moveTo(Math.cos(a) * s * .35, s * .3);
+        g.quadraticCurveTo(Math.cos(a) * s * .8 + sway,
+                           s * .3 + Math.sin(a) * s * .7, tipX, tipY);
+        g.stroke();
+        g.fillStyle = pale; blob(g, tipX, tipY, 3.4, 3.4);
+      }
+      break;
+    }
+    case "kelp": {
+      for (let i = -1; i <= 1; i++) {
+        g.strokeStyle = i === 0 ? hue : deep;
+        g.lineWidth = Math.max(5, s * .16);
+        g.beginPath(); g.moveTo(i * s * .34, s * .8);
+        for (let k = 1; k <= 4; k++)
+          g.lineTo(i * s * .34 + Math.sin(t * 1.1 + item.phase + k * 1.2 + i) * 7 * k / 2,
+                   s * .8 - k * s * .48);
+        g.stroke();
+        g.fillStyle = pale;
+        for (let k = 1; k <= 3; k++)
+          blob(g, i * s * .34 + Math.sin(t * 1.1 + item.phase + k * 1.2 + i) * 7 * k / 2
+                  + (k % 2 ? 9 : -9),
+               s * .8 - k * s * .48, 8, 3.6, k % 2 ? .6 : -.6);
+      }
+      break;
+    }
+    case "sponge": {
+      for (let i = -1; i <= 1; i++) {
+        const h = s * (1.25 - Math.abs(i) * .32);
+        g.fillStyle = i === 0 ? hue : deep;
+        g.beginPath();
+        g.moveTo(i * s * .42 - s * .2, s * .6);
+        g.lineTo(i * s * .42 - s * .26, s * .6 - h);
+        g.lineTo(i * s * .42 + s * .26, s * .6 - h);
+        g.lineTo(i * s * .42 + s * .2, s * .6);
+        g.closePath(); g.fill();
+        g.fillStyle = tint(hue, .45);
+        blob(g, i * s * .42, s * .6 - h, s * .26, s * .1);
+      }
+      break;
+    }
+    case "rock": {
+      g.fillStyle = "#7d8ea3";
+      g.beginPath();
+      g.moveTo(-s, s * .55); g.lineTo(-s * .62, -s * .3); g.lineTo(-s * .1, -s * .62);
+      g.lineTo(s * .55, -s * .42); g.lineTo(s, s * .2); g.lineTo(s * .8, s * .55);
+      g.closePath(); g.fill();
+      g.fillStyle = "#9db2c7";
+      g.beginPath();
+      g.moveTo(-s * .62, -s * .3); g.lineTo(-s * .1, -s * .62);
+      g.lineTo(s * .3, -s * .1); g.lineTo(-s * .2, s * .28);
+      g.closePath(); g.fill();
+      g.fillStyle = hue;                                   // algae tufts
+      blob(g, s * .42, -s * .34, s * .2, s * .12);
+      blob(g, -s * .45, s * .05, s * .16, s * .1);
+      break;
+    }
+    case "shell": {
+      g.rotate(item.tilt);
+      g.fillStyle = hue;
+      g.beginPath(); g.moveTo(0, s * .55);
+      g.arc(0, s * .55, s * .92, Math.PI * 1.08, Math.PI * 1.92);
+      g.closePath(); g.fill();
+      g.strokeStyle = deep; g.lineWidth = 2.2;
+      for (let i = 0; i <= 5; i++) {
+        const a = Math.PI * (1.12 + 0.76 * i / 5);
+        g.beginPath(); g.moveTo(0, s * .55);
+        g.lineTo(Math.cos(a) * s * .9, s * .55 + Math.sin(a) * s * .9); g.stroke();
+      }
+      g.fillStyle = pale; blob(g, 0, s * .55, s * .22, s * .14);
+      break;
+    }
+    case "star": {
+      g.rotate(item.tilt + Math.sin(t * .6 + item.phase) * .04);
+      g.fillStyle = hue; g.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 5;
+        const rad = i % 2 ? s * .46 : s;
+        const x = Math.cos(a) * rad, y = Math.sin(a) * rad;
+        if (i) g.lineTo(x, y); else g.moveTo(x, y);
+      }
+      g.closePath(); g.fill();
+      g.fillStyle = pale;
+      for (let i = 0; i < 5; i++) {
+        const a = -Math.PI / 2 + i * Math.PI * 2 / 5;
+        blob(g, Math.cos(a) * s * .55, Math.sin(a) * s * .55, 3, 3);
+      }
+      blob(g, 0, 0, 3.6, 3.6);
+      break;
+    }
+    case "clam": {
+      g.fillStyle = deep; blob(g, 0, s * .28, s * .95, s * .42);
+      g.fillStyle = hue;
+      g.beginPath();
+      g.ellipse(0, s * .22, s * .95, s * .5, -0.5, Math.PI, Math.PI * 2); g.fill();
+      g.strokeStyle = deep; g.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        g.beginPath();
+        g.arc(0, s * .25, s * (.35 + i * .18), Math.PI * 1.05, Math.PI * 1.75); g.stroke();
+      }
+      const glow = g.createRadialGradient(0, s * .05, 1, 0, s * .05, s * .55);
+      glow.addColorStop(0, "rgba(255,250,230,.95)");
+      glow.addColorStop(1, "rgba(255,240,200,0)");
+      g.fillStyle = glow; blob(g, 0, s * .05, s * .55, s * .55);
+      g.fillStyle = "#fffdf4"; blob(g, 0, s * .08, s * .24, s * .24);   // pearl
+      g.fillStyle = "rgba(255,255,255,.9)"; blob(g, -s * .08, 0, s * .08, s * .08);
+      break;
+    }
+    case "urchin": {
+      g.strokeStyle = "#2b2b3d"; g.lineWidth = 2.6;
+      for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2;
+        g.beginPath();
+        g.moveTo(Math.cos(a) * s * .4, Math.sin(a) * s * .4);
+        g.lineTo(Math.cos(a) * s * 1.05, Math.sin(a) * s * 1.05); g.stroke();
+      }
+      g.fillStyle = hue; blob(g, 0, 0, s * .52, s * .52);
+      g.fillStyle = pale; blob(g, -s * .15, -s * .15, s * .18, s * .18);
+      break;
+    }
+    case "chest": {
+      g.fillStyle = "#8a5a33";
+      g.fillRect(-s * .95, -s * .1, s * 1.9, s * .85);
+      g.beginPath(); g.arc(0, -s * .1, s * .95, Math.PI, 0); g.fill();
+      g.strokeStyle = "#5e3b1e"; g.lineWidth = 3;
+      for (let i = -1; i <= 1; i++) {
+        g.beginPath(); g.moveTo(i * s * .6, -s * .95); g.lineTo(i * s * .6, s * .75); g.stroke();
+      }
+      g.fillStyle = "#ffd43b";
+      g.fillRect(-s * .16, -s * .3, s * .32, s * .48);     // lock plate
+      blob(g, -s * .55, -s * .62, 5, 5);
+      blob(g, s * .5, -s * .7, 4.4, 4.4);
+      blob(g, s * .08, -s * .88, 4.8, 4.8);
+      break;
+    }
+    case "anchor": {
+      g.strokeStyle = "#54687d"; g.lineWidth = Math.max(5, s * .14);
+      g.beginPath(); g.moveTo(0, -s * .75); g.lineTo(0, s * .75); g.stroke();
+      g.beginPath(); g.moveTo(-s * .5, -s * .45); g.lineTo(s * .5, -s * .45); g.stroke();
+      g.beginPath(); g.arc(0, s * .1, s * .78, Math.PI * .18, Math.PI * .82); g.stroke();
+      g.fillStyle = "#54687d";
+      for (const side of [-1, 1]) {
+        g.beginPath();
+        g.moveTo(side * s * .74, s * .34);
+        g.lineTo(side * s * 1.02, s * .02);
+        g.lineTo(side * s * .42, s * .08);
+        g.closePath(); g.fill();
+      }
+      g.lineWidth = 4;
+      g.beginPath(); g.arc(0, -s * .92, s * .2, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = hue; g.lineWidth = 3;                // algae rope
+      g.beginPath(); g.moveTo(0, -s * .75);
+      g.quadraticCurveTo(s * .55, -s * .3, s * .3, s * .25); g.stroke();
+      break;
+    }
+    case "barrel": {
+      g.rotate(0.12);
+      g.fillStyle = "#96683c"; blob(g, 0, 0, s * .72, s * .95);
+      g.strokeStyle = "#5e3b1e"; g.lineWidth = 3.4;
+      for (const yy of [-0.62, 0, 0.62]) {
+        g.beginPath();
+        g.ellipse(0, yy * s, s * .72 * Math.sqrt(1 - yy * yy * .55), s * .16, 0, 0, Math.PI);
+        g.stroke();
+      }
+      g.fillStyle = hue; blob(g, s * .3, -s * .55, s * .22, s * .13);
+      break;
+    }
+    case "crystal": {
+      const shards = [[-0.42, .8, .3, -.24], [0, 1.25, .38, 0], [0.44, .92, .3, .26]];
+      for (const [dx, h, w, tilt] of shards) {
+        g.save(); g.translate(dx * s, s * .6); g.rotate(tilt);
+        const facet = g.createLinearGradient(0, -h * s, 0, 0);
+        facet.addColorStop(0, "#c8f6ff"); facet.addColorStop(1, hue);
+        g.fillStyle = facet;
+        g.beginPath();
+        g.moveTo(-w * s, 0); g.lineTo(-w * s * .55, -h * s * .78); g.lineTo(0, -h * s);
+        g.lineTo(w * s * .55, -h * s * .78); g.lineTo(w * s, 0);
+        g.closePath(); g.fill();
+        g.fillStyle = "rgba(255,255,255,.5)";
+        g.beginPath();
+        g.moveTo(0, -h * s); g.lineTo(w * s * .55, -h * s * .78);
+        g.lineTo(w * s * .2, 0); g.lineTo(0, 0);
+        g.closePath(); g.fill();
+        g.restore();
+      }
+      break;
+    }
+    case "vent": {
+      g.fillStyle = "#3a3f4a";
+      g.beginPath();
+      g.moveTo(-s * .5, s * .7); g.lineTo(-s * .26, -s * .55);
+      g.lineTo(s * .3, -s * .62); g.lineTo(s * .55, s * .7);
+      g.closePath(); g.fill();
+      g.fillStyle = "#565e6e";
+      g.beginPath();
+      g.moveTo(-s * .26, -s * .55); g.lineTo(s * .05, -s * .2);
+      g.lineTo(-s * .1, s * .7); g.lineTo(-s * .5, s * .7);
+      g.closePath(); g.fill();
+      const glow = g.createRadialGradient(0, -s * .6, 2, 0, -s * .6, s * .9);
+      glow.addColorStop(0, "rgba(255,170,80,.85)");
+      glow.addColorStop(1, "rgba(255,120,40,0)");
+      g.fillStyle = glow; blob(g, 0, -s * .6, s * .9, s * .9);
+      g.fillStyle = "#ffb35c"; blob(g, 0, -s * .6, s * .3, s * .14);
+      g.fillStyle = "rgba(200,200,210,.35)";               // smoke puffs
+      for (let i = 0; i < 3; i++) {
+        const yy = -s * .85 - ((t * 14 + item.phase * 20 + i * 22) % 66);
+        blob(g, Math.sin(t + i * 2) * 5, yy, 6 + i * 2.4, 5 + i * 2);
+      }
+      break;
+    }
+    default: {
+      g.fillStyle = hue; blob(g, 0, 0, s * .6, s * .6);
+    }
+  }
+  g.restore();
+}
+
+/* ---------- painting one whole reef panel ---------- */
+/* side 0 is the original; side 1 is the twin, where each change is
+   applied to its item (or the item is skipped, for "missing"). */
+function renderReef(g, originX, scene, side, t) {
+  const depth = scene.depth;
+  g.save();
+  g.beginPath(); g.roundRect(originX, 0, PANEL_W, PANEL_H, 12); g.clip();
+
+  const water = g.createLinearGradient(0, 0, 0, PANEL_H);
+  water.addColorStop(0, depth.water[0]);
+  water.addColorStop(.55, depth.water[1]);
+  water.addColorStop(1, depth.water[2]);
+  g.fillStyle = water;
+  g.fillRect(originX, 0, PANEL_W, PANEL_H);
+
+  g.fillStyle = depth.rays;                                // light shafts
+  for (let i = 0; i < 5; i++) {
+    const rx = originX + 40 + i * 128 + Math.sin(t * .25 + i * 1.7) * 9;
+    g.beginPath();
+    g.moveTo(rx, 0); g.lineTo(rx + 34, 0);
+    g.lineTo(rx + 96, PANEL_H); g.lineTo(rx + 30, PANEL_H);
+    g.closePath(); g.fill();
+  }
+
+  g.fillStyle = depth.shadow;                              // far rocks
+  for (const rock of scene.silhouettes) {
+    g.beginPath();
+    g.moveTo(originX + rock.x - rock.w / 2, PANEL_H);
+    g.quadraticCurveTo(originX + rock.x, PANEL_H - rock.h * 1.5,
+                       originX + rock.x + rock.w / 2, PANEL_H);
+    g.closePath(); g.fill();
+  }
+
+  const sand = g.createLinearGradient(0, PANEL_H - 74, 0, PANEL_H);
+  sand.addColorStop(0, depth.sand); sand.addColorStop(1, depth.floor);
+  g.fillStyle = sand;
+  g.beginPath(); g.moveTo(originX, PANEL_H - 52);
+  for (let x = 0; x <= PANEL_W; x += 38) {
+    g.quadraticCurveTo(originX + x + 19,
+                       PANEL_H - 52 + Math.sin(x * .05 + 2) * 7 - 5,
+                       originX + x + 38,
+                       PANEL_H - 52 + Math.sin((x + 38) * .05 + 2) * 7);
+  }
+  g.lineTo(originX + PANEL_W, PANEL_H);
+  g.lineTo(originX, PANEL_H);
+  g.closePath(); g.fill();
+
+  g.strokeStyle = "rgba(120,90,40,.28)"; g.lineWidth = 2;  // sand ripples
+  for (let i = 0; i < 4; i++) {
+    g.beginPath();
+    for (let x = 8; x < PANEL_W; x += 26) {
+      const y = PANEL_H - 38 + i * 10 + Math.sin(x * .07 + i * 2.1) * 2.6;
+      if (x === 8) g.moveTo(originX + x, y); else g.lineTo(originX + x, y);
+    }
+    g.stroke();
+  }
+
+  g.fillStyle = "rgba(255,255,255,.4)";                    // drifting motes
+  for (const mote of scene.motes)
+    blob(g, originX + mote.x, mote.y + Math.sin(t * .5 + mote.x) * 2, mote.r, mote.r);
+
+  const changeByItem = new Map(scene.changes.map(c => [c.item, c]));
+  for (const item of scene.items) {
+    const change = side === 1 ? changeByItem.get(item) : null;
+    if (change && change.kind === "missing") continue;
+    g.save(); g.translate(originX, 0);
+    if (!change) paintItem(g, item, t, null);
+    else if (change.kind === "recolor") paintItem(g, item, t, { altHue: change.altHue });
+    else if (change.kind === "resize") paintItem(g, item, t, { factor: change.factor });
+    else if (change.kind === "shift") paintItem(g, item, t, { dx: change.dx });
+    else if (change.kind === "flip") paintItem(g, item, t, { flip: true });
+    else if (change.kind === "restripe") paintItem(g, item, t, { restripe: true });
+    else paintItem(g, item, t, null);
+    g.restore();
+  }
+  if (side === 1) {
+    for (const change of scene.changes) {
+      if (change.kind !== "extra") continue;
+      g.save(); g.translate(originX, 0);
+      paintItem(g, change.item, t, null);
+      g.restore();
+    }
+  }
+
+  g.strokeStyle = "rgba(230,250,255,.65)"; g.lineWidth = 1.3;
+  for (const bubble of scene.bubbles) {                    // rising bubbles
+    const y = PANEL_H - ((PANEL_H - bubble.y + t * bubble.speed) % (PANEL_H + 16));
+    const x = originX + bubble.x + Math.sin(t * 1.6 + bubble.y) * 3;
+    g.beginPath(); g.arc(x, y, bubble.r, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = "rgba(255,255,255,.75)";
+    blob(g, x - bubble.r * .35, y - bubble.r * .35, bubble.r * .28, bubble.r * .28);
+  }
+
+  g.fillStyle = "rgba(4,32,48,.72)";                       // panel label
+  g.beginPath(); g.roundRect(originX + 10, 10, 92, 24, 12); g.fill();
+  g.fillStyle = "#d2f0fc";
+  g.font = "700 13px 'Segoe UI', system-ui, sans-serif";
+  g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText(side === 0 ? "◀ ORIGINAL" : "TWIN ▶", originX + 56, 23);
+  g.restore();
+
+  g.strokeStyle = "rgba(160,230,245,.55)"; g.lineWidth = 2;
+  g.beginPath(); g.roundRect(originX + 1, 1, PANEL_W - 2, PANEL_H - 2, 12); g.stroke();
+}
+
+/* ---------- dive state ---------- */
+const dive = {
+  screen: "menu",       // menu | playing | paused | levelclear | gameover | victory
+  level: 0, score: 0, combo: 0,
+  oxygen: 90, oxygenMax: 90,
+  scene: null, sonarLeft: 3, lensOn: false, muted: false,
+  reticle: { panel: 0, x: PANEL_W / 2, y: PANEL_H / 2, shown: false },
+  pointer: { x: -99, y: -99 },
+  pulses: [],           // expanding rings {x, y, panel, t0, color, sonar}
+  murk: 0, shake: 0, toastUntil: 0,
+};
+
+/* Procedural WebAudio blips; sound is decoration and must never
+   be able to break a dive. */
+let audioCtx = null;
+function tone(freq, dur, type = "sine", gain = 0.12, slide = 0) {
+  if (dive.muted) return;
+  try {
+    audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
+    const osc = audioCtx.createOscillator();
+    const amp = audioCtx.createGain();
+    const now = audioCtx.currentTime;
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    if (slide)
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), now + dur);
+    amp.gain.setValueAtTime(gain, now);
+    amp.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(amp).connect(audioCtx.destination);
+    osc.start(now); osc.stop(now + dur);
+  } catch (err) { /* silent dive */ }
+}
+const sfx = {
+  found: combo => {
+    tone(660 + combo * 60, .16, "sine", .14);
+    setTimeout(() => tone(990 + combo * 60, .2, "sine", .12), 70);
+  },
+  wrong: () => tone(150, .28, "triangle", .16, -70),
+  sonar: () => tone(1250, .5, "sine", .1, -650),
+  clear: () => [523, 659, 784, 1047].forEach((f, i) =>
+    setTimeout(() => tone(f, .3, "sine", .13), i * 110)),
+  over: () => [392, 330, 262, 196].forEach((f, i) =>
+    setTimeout(() => tone(f, .34, "triangle", .13), i * 150)),
+};
+
+function announce(message) {
+  const toast = el("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  dive.toastUntil = performance.now() + 1900;
+  el("live").textContent = message;
+}
+const stillHiding = () => dive.scene.changes.filter(c => !c.found).length;
+
+function refreshHud() {
+  const depth = DEPTHS[dive.level];
+  const total = dive.scene.changes.length;
+  const found = total - stillHiding();
+  el("zonePill").textContent = `Zone ${dive.level + 1}/6 · ${depth.name}`;
+  el("foundPill").innerHTML = `Found <b>${found}/${total}</b>`;
+  el("remainPill").innerHTML = `Remaining <b>${stillHiding()}</b>`;
+  el("score").textContent = dive.score;
+  el("comboPill").innerHTML = `Combo <b>×${Math.max(1, dive.combo)}</b>`;
+  el("sonarBtn").textContent = `📡 Sonar ×${dive.sonarLeft}`;
+  const pct = Math.max(0, dive.oxygen / dive.oxygenMax * 100);
+  el("oxyFill").style.width = pct + "%";
+  el("oxyFill").classList.toggle("low", dive.oxygen < 18);
+  el("oxySecs").textContent = Math.ceil(Math.max(0, dive.oxygen)) + "s";
+}
+
+function showCard(title, text, button) {
+  el("ovTitle").textContent = title;
+  el("ovText").textContent = text;
+  el("ovBtn").textContent = button;
+  el("overlay").classList.remove("hidden");
+}
+function hideCard() { el("overlay").classList.add("hidden"); }
+
+function enterZone(index, keepScore) {
+  dive.level = index;
+  dive.scene = growZone(index);
+  dive.oxygen = dive.oxygenMax = DEPTHS[index].oxygen;
+  dive.combo = 0;
+  dive.sonarLeft = 3;
+  dive.murk = 0;
+  dive.pulses = [];
+  if (!keepScore) dive.score = 0;
+  dive.reticle = { panel: 0, x: PANEL_W / 2, y: PANEL_H / 2, shown: false };
+  dive.screen = "playing";
+  hideCard();
+  refreshHud();
+  announce(`Zone ${index + 1} · ${DEPTHS[index].name} — ${dive.scene.changes.length} differences hiding`);
+}
+
+function zoneCleared() {
+  const bonus = Math.round(dive.oxygen) * 5;
+  dive.score += bonus;
+  refreshHud();
+  sfx.clear();
+  if (dive.level === DEPTHS.length - 1) {
+    dive.screen = "victory";
+    showCard("🏆 Master of the Twin Tides!",
+      `All six zones cleared. Final score ${dive.score} (last oxygen bonus +${bonus}). ` +
+      `The reefs match again — for now.`,
+      "Dive again ↻");
+  } else {
+    dive.screen = "levelclear";
+    showCard(`✅ ${DEPTHS[dive.level].name} cleared!`,
+      `Every difference found. Oxygen bonus +${bonus}. Score ${dive.score}. ` +
+      `Next: ${DEPTHS[dive.level + 1].name}, ${DEPTHS[dive.level + 1].changes} differences.`,
+      "Dive deeper ▸");
+  }
+}
+
+function outOfAir() {
+  dive.screen = "gameover";
+  sfx.over();
+  const left = stillHiding();
+  showCard("🫧 Out of oxygen!",
+    `${left} difference${left === 1 ? "" : "s"} still hiding in ${DEPTHS[dive.level].name}. ` +
+    `Score ${dive.score}. Surface, breathe, and try the zone again.`,
+    "Retry zone ↻");
+}
+
+/* Marking works from either panel: the coordinates are panel-local,
+   so a click on the twin checks the same spot as the original. */
+function mark(panel, x, y) {
+  if (dive.screen !== "playing") return;
+  const hit = dive.scene.changes.find(c =>
+    !c.found && Math.hypot(c.x - x, c.y - y) <= c.radius);
+  if (hit) {
+    hit.found = true;
+    dive.combo++;
+    const gain = 100 + 25 * (dive.combo - 1);
+    dive.score += gain;
+    dive.oxygen = Math.min(dive.oxygenMax, dive.oxygen + 2);
+    for (const p of [0, 1])
+      dive.pulses.push({ x: hit.x, y: hit.y, panel: p,
+                         t0: performance.now(), color: "#63e6c9" });
+    sfx.found(dive.combo);
+    announce(stillHiding() ? `Found it! +${gain} · ${stillHiding()} to go`
+                           : `Found it! +${gain}`);
+    refreshHud();
+    if (!stillHiding()) setTimeout(zoneCleared, 650);
+  } else {
+    dive.combo = 0;
+    dive.oxygen -= 6;
+    dive.murk = 1;
+    dive.shake = 6;
+    dive.pulses.push({ x, y, panel, t0: performance.now(), color: "#ff8787" });
+    sfx.wrong();
+    announce("Nothing different there — murk! −6s oxygen");
+    refreshHud();
+    if (dive.oxygen <= 0) outOfAir();
+  }
+}
+
+function sonarPing() {
+  if (dive.screen !== "playing") return;
+  if (dive.sonarLeft <= 0) { announce("Sonar spent for this zone"); return; }
+  const left = dive.scene.changes.filter(c => !c.found);
+  if (!left.length) return;
+  dive.sonarLeft--;
+  const target = left[Math.floor(Math.random() * left.length)];
+  for (const p of [0, 1])
+    dive.pulses.push({ x: target.x, y: target.y, panel: p,
+                       t0: performance.now(), color: "#ffd166", sonar: true });
+  sfx.sonar();
+  announce("Sonar ping… watch for the golden ring");
+  refreshHud();
+}
+
+function togglePause() {
+  if (dive.screen === "playing") {
+    dive.screen = "paused";
+    showCard("⏸ Paused", "Holding your breath at the surface. Oxygen is frozen too.", "Resume ▸");
+  } else if (dive.screen === "paused") {
+    dive.screen = "playing";
+    hideCard();
+  }
+}
+
+/* ---------- frame loop ---------- */
+let previousTs = 0;
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const t = ts / 1000;
+  const dt = Math.min(0.05, previousTs ? (ts - previousTs) / 1000 : 0.016);
+  previousTs = ts;
+
+  if (dive.screen === "playing") {
+    dive.oxygen -= dt;
+    if (dive.oxygen <= 0) {
+      dive.oxygen = 0;
+      refreshHud();
+      outOfAir();
+    } else if (Math.floor(dive.oxygen * 4) !== Math.floor((dive.oxygen + dt) * 4)) {
+      refreshHud();
+    }
+  }
+  if (dive.murk > 0) dive.murk = Math.max(0, dive.murk - dt * 0.8);
+  if (dive.shake > 0) dive.shake = Math.max(0, dive.shake - dt * 22);
+  if (dive.toastUntil && ts > dive.toastUntil) {
+    el("toast").classList.remove("show");
+    dive.toastUntil = 0;
+  }
+
+  /* Both reefs go to the offscreen buffer first, so the lens can
+     magnify the exact pixels the player is looking at. */
+  renderReef(paint, 0, dive.scene, 0, t);
+  renderReef(paint, PANEL_W + GUTTER, dive.scene, 1, t);
+
+  /* Found markers: a glowing numbered ring on BOTH reefs, so the
+     pair of pictures stays readable as a matched set. */
+  dive.scene.changes.forEach((change, i) => {
+    if (!change.found) return;
+    for (const originX of [0, PANEL_W + GUTTER]) {
+      paint.save();
+      paint.strokeStyle = "#63e6c9";
+      paint.lineWidth = 3.4;
+      paint.shadowColor = "rgba(99,230,201,.9)";
+      paint.shadowBlur = 9;
+      paint.beginPath();
+      paint.arc(originX + change.x, change.y, change.radius * 0.82, 0, Math.PI * 2);
+      paint.stroke();
+      paint.shadowBlur = 0;
+      const badgeX = originX + change.x + change.radius * .58;
+      const badgeY = change.y - change.radius * .58;
+      paint.fillStyle = "#0c5064";
+      paint.beginPath(); paint.arc(badgeX, badgeY, 11, 0, Math.PI * 2); paint.fill();
+      paint.strokeStyle = "#63e6c9"; paint.lineWidth = 2; paint.stroke();
+      paint.fillStyle = "#dcfff5";
+      paint.font = "800 12px 'Segoe UI', system-ui, sans-serif";
+      paint.textAlign = "center"; paint.textBaseline = "middle";
+      paint.fillText(String(i + 1), badgeX, badgeY + .5);
+      paint.restore();
+    }
+  });
+
+  /* Expanding pulses: found, wrong click, and the longer sonar ring. */
+  dive.pulses = dive.pulses.filter(p => ts - p.t0 < (p.sonar ? 1500 : 700));
+  for (const pulse of dive.pulses) {
+    const life = pulse.sonar ? 1500 : 700;
+    const age = (ts - pulse.t0) / life;
+    const originX = pulse.panel ? PANEL_W + GUTTER : 0;
+    paint.save();
+    paint.globalAlpha = (1 - age) * 0.95;
+    paint.strokeStyle = pulse.color;
+    paint.lineWidth = pulse.sonar ? 3.4 : 3;
+    paint.beginPath();
+    paint.arc(originX + pulse.x, pulse.y, 8 + age * (pulse.sonar ? 74 : 42), 0, Math.PI * 2);
+    paint.stroke();
+    if (pulse.sonar) {
+      paint.beginPath();
+      paint.arc(originX + pulse.x, pulse.y, 4 + age * 40, 0, Math.PI * 2);
+      paint.stroke();
+    }
+    paint.restore();
+  }
+
+  /* Keyboard reticle, once the player starts steering with keys. */
+  if (dive.reticle.shown && dive.screen === "playing") {
+    const originX = dive.reticle.panel ? PANEL_W + GUTTER : 0;
+    const { x, y } = dive.reticle;
+    paint.save();
+    paint.strokeStyle = "#ffd166";
+    paint.lineWidth = 2.6;
+    paint.shadowColor = "rgba(0,0,0,.6)";
+    paint.shadowBlur = 4;
+    paint.beginPath(); paint.arc(originX + x, y, 17, 0, Math.PI * 2); paint.stroke();
+    paint.beginPath();
+    paint.moveTo(originX + x - 25, y); paint.lineTo(originX + x - 9, y);
+    paint.moveTo(originX + x + 9, y); paint.lineTo(originX + x + 25, y);
+    paint.moveTo(originX + x, y - 25); paint.lineTo(originX + x, y - 9);
+    paint.moveTo(originX + x, y + 9); paint.lineTo(originX + x, y + 25);
+    paint.stroke();
+    paint.restore();
+  }
+
+  view.save();
+  if (dive.shake > 0)
+    view.translate((Math.random() - .5) * dive.shake, (Math.random() - .5) * dive.shake);
+  view.drawImage(buffer, 0, 0);
+  view.restore();
+
+  if (dive.murk > 0) {                                     // stirred-up murk
+    const cloud = view.createRadialGradient(PANEL_W, PANEL_H / 2, 60,
+                                            PANEL_W, PANEL_H / 2, 760);
+    cloud.addColorStop(0, `rgba(24,44,40,${dive.murk * .34})`);
+    cloud.addColorStop(1, `rgba(10,26,30,${dive.murk * .62})`);
+    view.fillStyle = cloud;
+    view.fillRect(0, 0, stage.width, PANEL_H);
+  }
+
+  /* Magnifying lens (L): a zoomed circle trailing the pointer. */
+  if (dive.lensOn && dive.pointer.x >= 0 && dive.screen === "playing") {
+    const { x, y } = dive.pointer;
+    const R = 58, zoom = 1.9;
+    view.save();
+    view.beginPath(); view.arc(x, y, R, 0, Math.PI * 2); view.clip();
+    view.drawImage(buffer,
+                   x - R / zoom, y - R / zoom, 2 * R / zoom, 2 * R / zoom,
+                   x - R, y - R, 2 * R, 2 * R);
+    view.restore();
+    view.strokeStyle = "#ffd166"; view.lineWidth = 3.4;
+    view.beginPath(); view.arc(x, y, R, 0, Math.PI * 2); view.stroke();
+    view.strokeStyle = "#8a5a33"; view.lineWidth = 7; view.lineCap = "round";
+    view.beginPath();
+    view.moveTo(x + R * .72, y + R * .72);
+    view.lineTo(x + R * 1.22, y + R * 1.22);
+    view.stroke();
+  }
+}
+
+/* ---------- input ---------- */
+function pointerPos(event) {
+  const rect = stage.getBoundingClientRect();
+  return {
+    x: (event.clientX - rect.left) * stage.width / rect.width,
+    y: (event.clientY - rect.top) * stage.height / rect.height,
+  };
+}
+stage.addEventListener("click", event => {
+  const { x, y } = pointerPos(event);
+  if (x < PANEL_W) mark(0, x, y);
+  else if (x > PANEL_W + GUTTER) mark(1, x - PANEL_W - GUTTER, y);
+});
+stage.addEventListener("mousemove", event => { dive.pointer = pointerPos(event); });
+stage.addEventListener("mouseleave", () => { dive.pointer = { x: -99, y: -99 }; });
+
+el("ovBtn").addEventListener("click", () => {
+  if (dive.screen === "menu" || dive.screen === "victory") enterZone(0, false);
+  else if (dive.screen === "levelclear") enterZone(dive.level + 1, true);
+  else if (dive.screen === "gameover") enterZone(dive.level, true);
+  else if (dive.screen === "paused") togglePause();
+});
+el("sonarBtn").addEventListener("click", sonarPing);
+el("lensBtn").addEventListener("click", () => {
+  dive.lensOn = !dive.lensOn;
+  el("lensBtn").classList.toggle("on", dive.lensOn);
+  announce(dive.lensOn ? "Lens on — hover a reef to zoom" : "Lens off");
+});
+el("pauseBtn").addEventListener("click", togglePause);
+el("soundBtn").addEventListener("click", () => {
+  dive.muted = !dive.muted;
+  el("soundBtn").textContent = dive.muted ? "🔇 Muted" : "🔊 Sound";
+});
+
+document.addEventListener("keydown", event => {
+  const key = event.key.toLowerCase();
+  if (event.key === "Tab") {
+    event.preventDefault();
+    dive.reticle.panel = dive.reticle.panel ? 0 : 1;
+    dive.reticle.shown = true;
+    announce(dive.reticle.panel ? "Reticle on the twin reef"
+                                : "Reticle on the original reef");
+    return;
+  }
+  const step = event.shiftKey ? 3 : 15;
+  const moves = {
+    arrowleft: [-step, 0], arrowright: [step, 0],
+    arrowup: [0, -step], arrowdown: [0, step],
+    a: [-step, 0], d: [step, 0], w: [0, -step], s: [0, step],
+  };
+  if (moves[key]) {
+    event.preventDefault();
+    dive.reticle.shown = true;
+    dive.reticle.x = Math.max(8, Math.min(PANEL_W - 8, dive.reticle.x + moves[key][0]));
+    dive.reticle.y = Math.max(8, Math.min(PANEL_H - 8, dive.reticle.y + moves[key][1]));
+  } else if (event.key === "Enter" || event.key === " ") {
+    if (dive.screen === "playing" && dive.reticle.shown) {
+      event.preventDefault();
+      mark(dive.reticle.panel, dive.reticle.x, dive.reticle.y);
+    }
+  } else if (key === "h") sonarPing();
+  else if (key === "l") el("lensBtn").click();
+  else if (key === "p" || event.key === "Escape") togglePause();
+  else if (key === "m") el("soundBtn").click();
+  else if (key === "r" && dive.screen !== "menu") enterZone(dive.level, true);
+});
+
+/* Boot with zone 1 already painted behind the menu card, so the
+   first screen shows the twin reefs the player is about to compare. */
+dive.scene = growZone(0);
+refreshHud();
+requestAnimationFrame(frame);
+
+/* Small playtest hook for automated checks; harmless in play. */
+window.__tt = {
+  state: () => ({
+    screen: dive.screen,
+    level: dive.level,
+    score: dive.score,
+    oxygen: dive.oxygen,
+    remaining: stillHiding(),
+    diffs: dive.scene.changes.map(c => ({ x: c.x, y: c.y, kind: c.kind, found: c.found })),
+  }),
+};
+</script>
+</body>
+</html>
